@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  /* Inchiostro indaco su carta bianca */
+  --color-carta: #ffffff;
+  --color-inchiostro: #23263f;
+  --color-tenue: #5f6279;
+  --color-filo: #e2e2e8;
+  --color-velo: #f3f3f1;
+  --color-indaco: #3346a8;
+
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+}
+
+@utility contenitore {
+  width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 3.5rem);
+}
+
+/* Fraunces con gli assi "morbido" e "irregolare": il tratto fatto a mano della bottega. */
+@utility tratto-morbido {
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-carta);
+    color: var(--color-inchiostro);
+    font-family: var(--font-sans);
+    font-feature-settings: "kern", "liga";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-inchiostro);
+    color: var(--color-carta);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-indaco);
+    outline-offset: 3px;
+  }
+}
+
+.senza-barra {
+  scrollbar-width: none;
+}
+.senza-barra::-webkit-scrollbar {
+  display: none;
+}

@@ -1,0 +1,15 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+
+# Impostazioni personali di Claude Code (la skill in .claude/skills/ invece è condivisa).
+.claude/settings.local.json
+
+# Stato locale del negozio: database e file caricati via MCP.
+# Togli queste righe se vuoi versionare anche il catalogo.
+data/*
+!data/.gitkeep
+public/media/*
+!public/media/.gitkeep

@@ -1,0 +1,7 @@
+# pnpm 11+ legge da qui quali dipendenze possono eseguire script di installazione
+# (pnpm 9/10 usano invece "pnpm.onlyBuiltDependencies" in package.json).
+# better-sqlite3 deve compilare o scaricare il suo modulo nativo.
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  sharp: true

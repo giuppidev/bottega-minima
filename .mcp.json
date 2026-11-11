@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bottega": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/server.ts"]
+    }
+  }
+}
