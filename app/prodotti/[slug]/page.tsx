@@ -3,9 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Galleria, type ElementoGalleria } from "@/components/galleria";
 import { GrigliaProdotti } from "@/components/scheda-prodotto";
-import { prodottiPubblicati, prodottoPubblicatoPerSlug } from "@/lib/catalogo";
+import { prodottiPubblicati, prodottoPubblicatoPerSlug, type Media } from "@/lib/catalogo";
 import { negozio, urlSito } from "@/lib/config";
-import { copertina, estratto, formattaPrezzo, mediaInVetrina, paragrafi, testoAlternativo } from "@/lib/vetrina";
+import {
+  copertina,
+  estratto,
+  formattaPrezzo,
+  mediaInVetrina,
+  modello3D,
+  paragrafi,
+  testoAlternativo,
+} from "@/lib/vetrina";
 
 export const dynamic = "force-dynamic";
 
@@ -34,15 +42,19 @@ export default async function PaginaProdotto({ params }: Props) {
   const prodotto = prodottoPubblicatoPerSlug(slug);
   if (!prodotto) notFound();
 
-  const elementi: ElementoGalleria[] = mediaInVetrina(prodotto).map((m) => ({
-    id: m.id,
-    tipo: m.tipo,
-    src: m.percorso,
-    mime: m.mime,
-    alt: testoAlternativo(prodotto, m),
-    larghezza: m.larghezza,
-    altezza: m.altezza,
-  }));
+  // Il modello 3D non sta nella sequenza di foto: si apre dal tasto "3D" sulla prima.
+  const elementi: ElementoGalleria[] = mediaInVetrina(prodotto)
+    .filter((m): m is Media & { tipo: ElementoGalleria["tipo"] } => m.tipo !== "modello3d")
+    .map((m) => ({
+      id: m.id,
+      tipo: m.tipo,
+      src: m.percorso,
+      mime: m.mime,
+      alt: testoAlternativo(prodotto, m),
+      larghezza: m.larghezza,
+      altezza: m.altezza,
+    }));
+  const modello = modello3D(prodotto);
   const altri = prodottiPubblicati()
     .filter((p) => p.id !== prodotto.id)
     .slice(0, 3);
@@ -76,7 +88,10 @@ export default async function PaginaProdotto({ params }: Props) {
 
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-7">
-            <Galleria elementi={elementi} />
+            <Galleria
+              elementi={elementi}
+              modello={modello ? { src: modello.percorso, alt: testoAlternativo(prodotto, modello) } : null}
+            />
           </div>
 
           <div className="lg:col-span-5 lg:sticky lg:top-10 lg:self-start lg:pt-2">

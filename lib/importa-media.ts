@@ -20,7 +20,11 @@ import {
 } from "./catalogo";
 
 const MB = 1024 * 1024;
-const LIMITE_BYTE: Record<TipoMedia, number> = { immagine: 40 * MB, video: 300 * MB };
+const LIMITE_BYTE: Record<TipoMedia, number> = { immagine: 40 * MB, video: 300 * MB, modello3d: 50 * MB };
+/** "un'immagine", "un video", "un modello 3D": per i messaggi d'errore. */
+const UN_TIPO: Record<TipoMedia, string> = { immagine: "un'immagine", video: "un video", modello3d: "un modello 3D" };
+/** Ruolo obbligatorio per i tipi che ne hanno uno solo. */
+const RUOLO_UNICO: Partial<Record<TipoMedia, RuoloMedia>> = { video: "video", modello3d: "modello3d" };
 const TIMEOUT_DOWNLOAD_MS = 120_000;
 
 // ---------------------------------------------------------------------------
@@ -53,6 +57,12 @@ export function riconosciFormato(b: Buffer): Formato | { errore: string } {
   }
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
     return { tipo: "immagine", mime: "image/webp", estensione: "webp", nome: "WebP" };
+  }
+  if (b.length >= 12 && ascii(0, 4) === "glTF") {
+    if (b.readUInt32LE(4) !== 2) {
+      return { errore: `Il file è un modello glTF versione ${b.readUInt32LE(4)}: è supportata solo la versione 2.0. Riesportalo in GLB (glTF 2.0).` };
+    }
+    return { tipo: "modello3d", mime: "model/gltf-binary", estensione: "glb", nome: "GLB (glTF 2.0)" };
   }
 
   // Contenitori ISO BMFF (MP4, MOV, AVIF, HEIC): box "ftyp" all'offset 4.
@@ -90,6 +100,12 @@ export function riconosciFormato(b: Buffer): Formato | { errore: string } {
   }
 
   const testo = b.subarray(0, 1024).toString("utf8").trimStart().toLowerCase();
+  if (testo.startsWith("{") && testo.includes('"asset"')) {
+    return {
+      errore:
+        "Il file è un modello glTF in formato testo (.gltf), che di solito dipende da altri file (.bin, texture). Esportalo come file unico .glb e riprova.",
+    };
+  }
   if (testo.startsWith("<!doctype html") || testo.startsWith("<html") || testo.includes("<head")) {
     return {
       errore:
@@ -107,7 +123,7 @@ export function riconosciFormato(b: Buffer): Formato | { errore: string } {
 
   return {
     errore:
-      "Formato non riconosciuto. Immagini accettate: JPEG, PNG, WebP, AVIF, GIF. Video accettati: MP4, MOV, WebM.",
+      "Formato non riconosciuto. Immagini accettate: JPEG, PNG, WebP, AVIF, GIF. Video accettati: MP4, MOV, WebM. Modelli 3D accettati: GLB (glTF 2.0).",
   };
 }
 
@@ -149,7 +165,7 @@ async function scaricaUrl(url: URL, destinazione: string, tipo: TipoMedia) {
       signal: AbortSignal.timeout(TIMEOUT_DOWNLOAD_MS),
       headers: {
         "user-agent": "BottegaVetrina/1.0 (server MCP locale)",
-        accept: tipo === "immagine" ? "image/*,*/*;q=0.5" : "video/*,*/*;q=0.5",
+        accept: { immagine: "image/*", video: "video/*", modello3d: "model/gltf-binary" }[tipo] + ",*/*;q=0.5",
       },
     });
   } catch (e) {
@@ -163,7 +179,7 @@ async function scaricaUrl(url: URL, destinazione: string, tipo: TipoMedia) {
   const dichiarati = Number(risposta.headers.get("content-length"));
   if (dichiarati > LIMITE_BYTE[tipo]) {
     throw new ErroreCatalogo(
-      `Il file all'indirizzo indicato pesa ${Math.round(dichiarati / MB)} MB: il limite per ${tipo === "video" ? "un video" : "un'immagine"} è ${LIMITE_BYTE[tipo] / MB} MB.`,
+      `Il file all'indirizzo indicato pesa ${Math.round(dichiarati / MB)} MB: il limite per ${UN_TIPO[tipo]} è ${LIMITE_BYTE[tipo] / MB} MB.`,
     );
   }
   try {
@@ -199,7 +215,7 @@ async function copiaFileLocale(file: string, destinazione: string, tipo: TipoMed
   if (!info.isFile()) throw new ErroreCatalogo(`Il percorso indicato non è un file: ${file}`);
   if (info.size > LIMITE_BYTE[tipo]) {
     throw new ErroreCatalogo(
-      `Il file pesa ${Math.round(info.size / MB)} MB: il limite per ${tipo === "video" ? "un video" : "un'immagine"} è ${LIMITE_BYTE[tipo] / MB} MB.`,
+      `Il file pesa ${Math.round(info.size / MB)} MB: il limite per ${UN_TIPO[tipo]} è ${LIMITE_BYTE[tipo] / MB} MB.`,
     );
   }
   const hash = crypto.createHash("sha256");
@@ -250,12 +266,13 @@ export async function importaMedia(richiesta: RichiestaMedia): Promise<{ media: 
   const { prodottoId, tipo, ruolo } = richiesta;
   const prodotto = richiediProdotto(prodottoId);
 
-  if (tipo === "video" && ruolo !== "video") {
-    throw new ErroreCatalogo(`Per un video il ruolo deve essere "video" (hai indicato "${ruolo}").`);
+  const ruoloAtteso = RUOLO_UNICO[tipo];
+  if (ruoloAtteso && ruolo !== ruoloAtteso) {
+    throw new ErroreCatalogo(`Per ${UN_TIPO[tipo]} il ruolo deve essere "${ruoloAtteso}" (hai indicato "${ruolo}").`);
   }
-  if (tipo === "immagine" && ruolo === "video") {
+  if (tipo === "immagine" && (ruolo === "video" || ruolo === "modello3d")) {
     throw new ErroreCatalogo(
-      `Il ruolo "video" è riservato ai video. Per un'immagine usa "originale", "packshot" o "ambientata".`,
+      `Il ruolo "${ruolo}" è riservato ${ruolo === "video" ? "ai video" : "ai modelli 3D"}. Per un'immagine usa "originale", "packshot" o "ambientata".`,
     );
   }
 
@@ -288,7 +305,7 @@ export async function importaMedia(richiesta: RichiestaMedia): Promise<{ media: 
     if ("errore" in formato) throw new ErroreCatalogo(formato.errore);
     if (formato.tipo !== tipo) {
       throw new ErroreCatalogo(
-        `Il file è ${formato.tipo === "video" ? "un video" : "un'immagine"} ${formato.nome}, ma hai indicato tipo "${tipo}". Correggi il tipo${formato.tipo === "video" ? ' (e usa ruolo "video")' : ""}.`,
+        `Il file è ${UN_TIPO[formato.tipo]} ${formato.nome}, ma hai indicato tipo "${tipo}". Correggi il tipo${RUOLO_UNICO[formato.tipo] ? ` (e usa ruolo "${RUOLO_UNICO[formato.tipo]}")` : ""}.`,
       );
     }
 

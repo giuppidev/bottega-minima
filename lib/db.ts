@@ -44,6 +44,31 @@ const MIGRAZIONI: string[] = [
 
   CREATE INDEX media_prodotto_ordine ON media (product_id, ordine, id);
   `,
+  // v2: modelli 3D (glTF binario). SQLite non modifica i CHECK: la tabella media va ricostruita.
+  `
+  CREATE TABLE media_v2 (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    tipo       TEXT    NOT NULL CHECK (tipo IN ('immagine', 'video', 'modello3d')),
+    ruolo      TEXT    NOT NULL CHECK (ruolo IN ('originale', 'packshot', 'ambientata', 'video', 'modello3d')),
+    percorso   TEXT    NOT NULL UNIQUE,
+    ordine     INTEGER NOT NULL DEFAULT 0,
+    mime       TEXT    NOT NULL,
+    byte       INTEGER NOT NULL,
+    larghezza  INTEGER,
+    altezza    INTEGER,
+    sha256     TEXT    NOT NULL,
+    sorgente   TEXT,
+    creato_il  TEXT    NOT NULL,
+    CHECK ((tipo = 'video') = (ruolo = 'video')),
+    CHECK ((tipo = 'modello3d') = (ruolo = 'modello3d'))
+  );
+
+  INSERT INTO media_v2 SELECT * FROM media;
+  DROP TABLE media;
+  ALTER TABLE media_v2 RENAME TO media;
+  CREATE INDEX media_prodotto_ordine ON media (product_id, ordine, id);
+  `,
 ];
 
 function migra(conn: DB) {

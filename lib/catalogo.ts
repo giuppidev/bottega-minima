@@ -5,8 +5,8 @@ import { cartellaMedia, fileDaPercorsoWeb } from "./percorsi";
 import { FORMATO_SLUG, slugDa, slugLibero } from "./slug";
 
 export const STATI = ["bozza", "pubblicato"] as const;
-export const TIPI_MEDIA = ["immagine", "video"] as const;
-export const RUOLI_MEDIA = ["originale", "packshot", "ambientata", "video"] as const;
+export const TIPI_MEDIA = ["immagine", "video", "modello3d"] as const;
+export const RUOLI_MEDIA = ["originale", "packshot", "ambientata", "video", "modello3d"] as const;
 
 export type Stato = (typeof STATI)[number];
 export type TipoMedia = (typeof TIPI_MEDIA)[number];

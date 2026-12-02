@@ -143,6 +143,18 @@ async function main() {
     assert.ok(fs.existsSync(path.join(radice, m2.percorso)));
     ok(`video copiato da percorso locale → ${m2.percorso}`);
 
+    const modello = await chiama("allega_media", {
+      prodotto_id: idProva,
+      sorgente: fixture("campione.glb"),
+      tipo: "modello3d",
+      ruolo: "modello3d",
+    });
+    assert.ok(!modello.isError, testoDi(modello));
+    const m3 = jsonDi<{ id: number; percorso: string; formato: string }>(modello);
+    assert.equal(m3.formato, "model/gltf-binary");
+    assert.ok(m3.percorso.endsWith(".glb") && fs.existsSync(path.join(radice, m3.percorso)));
+    ok(`modello 3D copiato da percorso locale → ${m3.percorso}`);
+
     await deveFallire(
       "allega_media",
       { prodotto_id: idProva, sorgente: fixture("campione.jpg"), tipo: "immagine", ruolo: "ambientata" },
@@ -157,6 +169,16 @@ async function main() {
       "allega_media",
       { prodotto_id: idProva, sorgente: fixture("campione.jpg"), tipo: "video", ruolo: "packshot" },
       'ruolo deve essere "video"',
+    );
+    await deveFallire(
+      "allega_media",
+      { prodotto_id: idProva, sorgente: fixture("campione.glb"), tipo: "immagine", ruolo: "ambientata" },
+      "è un modello 3D",
+    );
+    await deveFallire(
+      "allega_media",
+      { prodotto_id: idProva, sorgente: fixture("campione.glb"), tipo: "modello3d", ruolo: "packshot" },
+      'ruolo deve essere "modello3d"',
     );
     await deveFallire(
       "allega_media",
@@ -198,10 +220,16 @@ async function main() {
       const html = await pagina.text();
       assert.ok(html.includes("42,00"), "prezzo non trovato nella pagina");
       assert.ok(html.includes("<video"), "video non trovato nella pagina");
-      ok("la pagina prodotto risponde 200 con prezzo, immagine e video");
+      assert.ok(html.includes('aria-label="Guarda in 3D"'), "tasto 3D non trovato nella pagina");
+      assert.ok(html.includes(m3.percorso.replace(/^public/, "")), "modello 3D non collegato alla pagina");
+      ok("la pagina prodotto risponde 200 con prezzo, immagine, video e tasto 3D");
       const file = await fetch(`${sito}${m1.percorso.replace(/^public/, "")}`);
       assert.equal(file.status, 200);
       ok("il file del media è servito da /media/…");
+      const glb = await fetch(`${sito}${m3.percorso.replace(/^public/, "")}`);
+      assert.equal(glb.status, 200);
+      assert.equal((await glb.arrayBuffer()).byteLength, fs.statSync(fixture("campione.glb")).size);
+      ok("il modello 3D è servito da /media/…");
 
       await chiama("aggiorna_prodotto", { id: idProva, stato: "bozza" });
       assert.equal((await fetch(`${sito}/prodotti/${pp.slug}`)).status, 404);

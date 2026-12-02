@@ -17,11 +17,16 @@ export function mediaInVetrina(prodotto: Prodotto): Media[] {
   return haImmaginiCurate ? curati : prodotto.media;
 }
 
+/** Il modello 3D del prodotto (il primo, se ce n'è più d'uno): si apre dal tasto "3D" sulla prima foto. */
+export function modello3D(prodotto: Prodotto): Media | undefined {
+  return prodotto.media.find((m) => m.tipo === "modello3d");
+}
+
 function primo(media: Media[], ruolo: RuoloMedia): Media | undefined {
   return media.find((m) => m.ruolo === ruolo);
 }
 
-/** Immagine di copertina nella griglia: packshot, poi ambientata, poi originale, poi video. */
+/** Immagine di copertina nella griglia: packshot, poi ambientata, poi originale, poi video (mai il modello 3D). */
 export function copertina(prodotto: Prodotto): Media | undefined {
   const m = prodotto.media;
   return primo(m, "packshot") ?? primo(m, "ambientata") ?? primo(m, "originale") ?? primo(m, "video");
@@ -38,6 +43,7 @@ const DESCRIZIONE_RUOLO: Record<RuoloMedia, string> = {
   packshot: "foto su fondo neutro",
   ambientata: "foto ambientata",
   video: "video",
+  modello3d: "modello 3D da ruotare",
 };
 
 export function testoAlternativo(prodotto: Prodotto, media: Media): string {

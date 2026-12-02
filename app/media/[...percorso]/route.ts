@@ -19,6 +19,7 @@ const TIPI: Record<string, string> = {
   mp4: "video/mp4",
   mov: "video/quicktime",
   webm: "video/webm",
+  glb: "model/gltf-binary",
 };
 
 const nonTrovato = () => new Response("Non trovato", { status: 404 });

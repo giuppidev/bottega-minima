@@ -1,6 +1,6 @@
 # Bottega Minima: vetrina e-commerce in locale
 
-Vetrina per un negozio di artigianato: home con la griglia dei prodotti e una pagina per ogni prodotto, con galleria di foto e video, nome, prezzo e descrizione. Non ci sono carrello, checkout o login.
+Vetrina per un negozio di artigianato: home con la griglia dei prodotti e una pagina per ogni prodotto, con galleria di foto e video (più un modello 3D da ruotare, se c'è), nome, prezzo e descrizione. Non ci sono carrello, checkout o login.
 
 Il catalogo sta in un database SQLite dentro la repo e si gestisce da Claude Code con un server MCP locale che usa lo stesso database. Non servono account né chiavi esterne.
 
@@ -103,6 +103,7 @@ I prezzi si passano in euro (`48.5` = 48,50 €) e vengono salvati in centesimi,
 
 - Immagini: JPEG, PNG, WebP, AVIF, GIF, fino a 40 MB.
 - Video: MP4, MOV, WebM, fino a 300 MB.
+- Modelli 3D: GLB (glTF 2.0 in un unico file), fino a 50 MB. Nella pagina prodotto compare un tasto "3D" sulla prima foto: apre un pop-up dove il modello si ruota trascinando e si ingrandisce, con [`<model-viewer>`](https://modelviewer.dev). La libreria si scarica solo quando qualcuno si avvicina al tasto o lo usa.
 
 Gli altri formati vengono rifiutati con un messaggio che spiega cosa fare: le foto HEIC dell'iPhone vanno convertite in JPEG, un link a una pagina web va sostituito con il link diretto al file. Vengono rifiutati anche un tipo che non corrisponde al file (ad esempio un video dichiarato come immagine) e un file già allegato allo stesso prodotto.
 
@@ -113,6 +114,7 @@ Gli altri formati vengono rifiutati con un messaggio che spiega cosa fare: le fo
 | `packshot` | Prodotto su fondo neutro. È la copertina nella griglia. |
 | `ambientata` | Prodotto in un contesto d'uso. Compare nella griglia al passaggio del mouse. |
 | `video` | Clip del prodotto. È l'unico ruolo ammesso per i video. |
+| `modello3d` | Modello 3D, aperto dal tasto "3D" sulla prima foto. Non entra nella sequenza della galleria e non fa mai da copertina. È l'unico ruolo ammesso per i modelli. |
 | `originale` | Foto di partenza. È visibile solo finché il prodotto non ha packshot o foto ambientate, poi resta in archivio (`lista_prodotti` la mostra comunque). |
 
 Nella pagina prodotto la galleria segue il campo `ordine`. Di default ogni nuovo allegato va in coda; per metterne uno in testa passa `ordine: 0`.
@@ -148,7 +150,7 @@ public/media/             file dei media (ignorati da git)
 ### Schema del database
 
 - `products`: `id`, `slug` (unico), `nome`, `descrizione`, `prezzo_centesimi`, `stato` (`bozza`/`pubblicato`), `creato_il`, `aggiornato_il`, `pubblicato_il`
-- `media`: `id`, `product_id` (cancellazione a cascata), `tipo` (`immagine`/`video`), `ruolo` (`originale`/`packshot`/`ambientata`/`video`), `percorso` (es. `/media/3/tazza-packshot-a1b2c3.jpg`, servito da `public/`), `ordine`, più `mime`, `byte`, `larghezza`, `altezza`, `sha256`, `sorgente`, `creato_il`
+- `media`: `id`, `product_id` (cancellazione a cascata), `tipo` (`immagine`/`video`/`modello3d`), `ruolo` (`originale`/`packshot`/`ambientata`/`video`/`modello3d`), `percorso` (es. `/media/3/tazza-packshot-a1b2c3.jpg`, servito da `public/`), `ordine`, più `mime`, `byte`, `larghezza`, `altezza`, `sha256`, `sorgente`, `creato_il`
 
 Le date sono stringhe ISO 8601 in UTC. Lo schema è versionato con `PRAGMA user_version`: per modificarlo aggiungi una migrazione in `lib/db.ts`.
 

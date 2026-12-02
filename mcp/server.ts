@@ -133,7 +133,7 @@ const server = new McpServer(
     instructions: [
       "Gestisce il catalogo della vetrina Bottega Minima (sito Next.js locale, database SQLite condiviso).",
       "Flusso tipico: crea_prodotto (nasce in bozza, invisibile) → allega_media → pubblica_prodotto.",
-      "Ruoli dei media: originale = foto di partenza (in vetrina solo se mancano packshot e ambientate), packshot = prodotto su fondo neutro (copertina nella griglia), ambientata = prodotto in un contesto d'uso, video = clip del prodotto.",
+      "Ruoli dei media: originale = foto di partenza (in vetrina solo se mancano packshot e ambientate), packshot = prodotto su fondo neutro (copertina nella griglia), ambientata = prodotto in un contesto d'uso, video = clip del prodotto, modello3d = modello 3D (GLB) che il cliente può ruotare nella galleria.",
       "Prezzi sempre in euro. Le date sono in UTC (ISO 8601).",
     ].join("\n"),
   },
@@ -246,9 +246,9 @@ server.registerTool(
 server.registerTool(
   "allega_media",
   {
-    title: "Allega un'immagine o un video",
+    title: "Allega un'immagine, un video o un modello 3D",
     description:
-      "Scarica un file da un URL http(s), oppure copia un file locale, in public/media/ e lo collega al prodotto. Il formato viene verificato sul contenuto del file. Immagini: JPEG, PNG, WebP, AVIF, GIF (max 40 MB). Video: MP4, MOV, WebM (max 300 MB).",
+      "Scarica un file da un URL http(s), oppure copia un file locale, in public/media/ e lo collega al prodotto. Il formato viene verificato sul contenuto del file. Immagini: JPEG, PNG, WebP, AVIF, GIF (max 40 MB). Video: MP4, MOV, WebM (max 300 MB). Modelli 3D: GLB, glTF 2.0 (max 50 MB).",
     inputSchema: {
       prodotto_id: idProdotto.describe("Id del prodotto a cui allegare il file."),
       sorgente: z
@@ -257,12 +257,14 @@ server.registerTool(
         .min(1, "Indica un URL (https://…) o il percorso di un file locale.")
         .describe("URL http(s) del file, oppure percorso locale (assoluto, ~/…, o relativo alla cartella del progetto)."),
       tipo: z
-        .enum(TIPI_MEDIA, { error: 'Il tipo deve essere "immagine" o "video".' })
-        .describe('"immagine" oppure "video".'),
+        .enum(TIPI_MEDIA, { error: 'Il tipo deve essere "immagine", "video" o "modello3d".' })
+        .describe('"immagine", "video" oppure "modello3d".'),
       ruolo: z
-        .enum(RUOLI_MEDIA, { error: 'Il ruolo deve essere "originale", "packshot", "ambientata" o "video".' })
+        .enum(RUOLI_MEDIA, {
+          error: 'Il ruolo deve essere "originale", "packshot", "ambientata", "video" o "modello3d".',
+        })
         .describe(
-          '"originale" (foto di partenza), "packshot" (fondo neutro, usata come copertina), "ambientata" (in contesto), "video" (obbligatorio per i video).',
+          '"originale" (foto di partenza), "packshot" (fondo neutro, usata come copertina), "ambientata" (in contesto), "video" (obbligatorio per i video), "modello3d" (obbligatorio per i modelli 3D).',
         ),
       ordine: z
         .number()
@@ -277,7 +279,7 @@ server.registerTool(
     esegui(async () => {
       const { media, formato } = await importaMedia({ prodottoId: prodotto_id, sorgente, tipo, ruolo, ordine });
       return testo(
-        `${tipo === "video" ? "Allegato il video" : "Allegata l'immagine"} ${formato} come "${ruolo}" al prodotto #${prodotto_id} (media #${media.id}, ${Math.round(media.byte / 1024)} KB).`,
+        `${{ immagine: "Allegata l'immagine", video: "Allegato il video", modello3d: "Allegato il modello 3D" }[tipo]} ${formato} come "${ruolo}" al prodotto #${prodotto_id} (media #${media.id}, ${Math.round(media.byte / 1024)} KB).`,
         serializzaMedia(media),
       );
     }),
